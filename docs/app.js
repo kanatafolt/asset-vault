@@ -1,5 +1,5 @@
 import { optimizeImage } from "./image.js";
-import { base, imageUrl, listAssets } from "./vault.js";
+import { base, assetUrl, listAssets } from "./vault.js";
 const $ = (s) => document.querySelector(s);
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -57,7 +57,7 @@ $("#theme").onclick = () => {
 let items = [],
   current = null,
   all = false,
-  token = "",
+  loggedIn = false,
   error = "",
   timer;
 const folders = () => items.filter((i) => i.type === "folder");
@@ -96,6 +96,7 @@ function openFolder(id, global = false) {
 }
 function picture(url) {
   const img = el("img");
+  img.draggable = false;
   img.loading = "lazy";
   img.src = url;
   img.alt = "";
@@ -103,10 +104,10 @@ function picture(url) {
 }
 function render() {
   if (current && !folders().some((i) => i.id === current)) current = null;
-  const images = items.filter((i) => i.type === "image");
+  const assets = items.filter((i) => i.type !== "folder");
   $("#total").textContent =
-    images.length + " 枚 ・ " + size(images.reduce((s, i) => s + i.bytes, 0));
-  $("#all span").textContent = images.length;
+    assets.length + " 件 ・ " + size(assets.reduce((s, i) => s + i.bytes, 0));
+  $("#all span").textContent = assets.length;
   $("#all").classList.toggle("active", all);
   $("nav").replaceChildren();
   function tree(parent, depth) {
@@ -116,6 +117,7 @@ function render() {
         () => openFolder(f.id),
         !all && current === f.id ? "active" : "",
       );
+      bindItem(b, f);
       b.prepend(icon("folder", 18));
       b.style.paddingLeft = 14 + 12 * Math.min(depth, 5) + "px";
       $("nav").append(b);
@@ -127,6 +129,7 @@ function render() {
     () => openFolder(null),
     !all && !current ? "active" : "",
   );
+  root.dataset.target = "";
   root.prepend(icon("folder", 18));
   $("nav").append(root);
   tree(null, 1);
@@ -138,20 +141,24 @@ function render() {
       " / ",
       btn(f.name, () => openFolder(f.id)),
     );
-  if (all) crumb.append(" / すべての画像");
+  if (all) crumb.append(" / すべての素材");
   if (q) crumb.append(" / 全体を検索");
-  const order = $("#order").value;
+  crumb.firstChild.dataset.target = "";
+  [...crumb.querySelectorAll("button")]
+    .slice(1)
+    .forEach((button, n) => bindItem(button, ancestors(current)[n]));
+  const order = ($("#order").value = localStorage.getItem(orderKey()) || "new");
   const shown = items
     .filter((i) =>
       q
         ? i.name.toLowerCase().includes(q)
         : all
-          ? i.type === "image"
+          ? i.type !== "folder"
           : i.parent === current,
     )
     .sort(
       (a, b) =>
-        a.type.localeCompare(b.type) ||
+        Number(b.type === "folder") - Number(a.type === "folder") ||
         (order === "name"
           ? a.name.localeCompare(b.name, "ja")
           : order === "size"
@@ -165,7 +172,8 @@ function render() {
   );
   for (const i of shown) {
     const folder = i.type === "folder";
-    const card = btn("", () => detail(i));
+    const card = btn("", () => (folder ? openFolder(i.id) : detail(i)));
+    bindItem(card, i);
     card.title = i.name;
     const label = el("span", i.name);
     label.append(
@@ -173,14 +181,14 @@ function render() {
         "small",
         folder
           ? items.filter((x) => x.parent === i.id).length + " 項目"
-          : "WebP ・ " + size(i.bytes),
+          : kind(i) + " ・ " + size(i.bytes),
       ),
     );
     if (folder) {
       const art = el("div", null, "folderArt");
       art.append(icon("folder", 58));
       card.append(art);
-    } else card.append(picture(imageUrl(i.id)));
+    } else card.append(preview(i, assetUrl(i), true));
     card.append(label);
     grid.append(card);
   }
@@ -189,12 +197,12 @@ function render() {
     ? "接続できません"
     : q
       ? "一致する項目はありません"
-      : "ここに画像を登録しましょう";
+      : "ここに素材を登録しましょう";
   $("#empty p").textContent =
     error ||
     (q
       ? "別の名前で検索してください"
-      : "画像をドロップ、またはファイルから選択\nブラウザで WebP に軽量化して保存します。");
+      : "ファイルをドロップ、または端末から選択\n画像は WebP に軽量化し、その他の素材はそのまま保存します。");
   $("#choose").hidden = !!(error || q);
 }
 async function refresh() {
@@ -216,6 +224,7 @@ let busy = false,
 function close() {
   if (!busy) {
     dialog.close();
+    dialog.classList.remove("preview");
     cleanup();
     cleanup = () => {};
     body.replaceChildren();
@@ -227,6 +236,17 @@ dialog.oncancel = (e) => {
   close();
 };
 $("#close").onclick = close;
+dialog.onclick = (e) => {
+  if (e.target !== dialog) return;
+  const r = dialog.getBoundingClientRect();
+  if (
+    e.clientX < r.left ||
+    e.clientX > r.right ||
+    e.clientY < r.top ||
+    e.clientY > r.bottom
+  )
+    close();
+};
 function modal(title, label, fn, ...nodes) {
   close();
   $("dialog h2").textContent = title;
@@ -250,17 +270,22 @@ function modal(title, label, fn, ...nodes) {
   };
   dialog.showModal();
 }
-async function post(path, data, auth = token) {
+async function post(path, data, auth = "") {
   const file = data instanceof Blob;
   const res = await fetch(base + "/v1/" + path, {
     method: "POST",
+    credentials: "include",
     headers: {
-      Authorization: "Bearer " + auth,
-      "Content-Type": file ? "image/webp" : "application/json",
+      ...(auth ? { Authorization: "Bearer " + auth } : {}),
+      "X-Vault-Session": "1",
+      "Content-Type": file
+        ? data.type || "application/octet-stream"
+        : "application/json",
     },
     body: file ? data : JSON.stringify(data),
   });
   const result = await res.json();
+  if (res.status === 401 || res.status === 503) setLogin(false);
   if (!res.ok) throw Error(result.error || "登録に失敗しました");
   if (Array.isArray(result)) {
     items = result;
@@ -268,7 +293,7 @@ async function post(path, data, auth = token) {
   }
 }
 function admin(fn) {
-  if (token) return fn();
+  if (loggedIn) return fn();
   const input = el("input");
   input.type = "password";
   input.placeholder = "管理用トークン";
@@ -279,24 +304,49 @@ function admin(fn) {
     "ログイン",
     async () => {
       await post("auth", {}, input.value);
-      token = input.value;
+      try {
+        await post("session", {});
+      } catch {
+        if (!body.querySelector("a")) {
+          const link = el("a", "Worker の管理画面を開く ↗");
+          link.href = base;
+          link.target = "_blank";
+          link.rel = "noopener";
+          body.append(link);
+        }
+        throw Error(
+          "Cookie を保存できません。Worker の管理画面からログインしてください。",
+        );
+      }
+      setLogin(true);
       input.value = "";
-      $("#login").textContent = "ログアウト";
+
       return fn;
     },
     el(
       "p",
-      "Asset Vault 専用の管理用トークンを入力してください。ページを閉じるとログアウトします。",
+      "Asset Vault 専用の管理用トークンを入力してください。このブラウザで30日間ログインを維持します。",
     ),
     input,
   );
   input.focus();
 }
-$("#login").onclick = () => {
-  if (!token) return admin(() => {});
-  token = "";
-  $("#login").textContent = "管理者ログイン";
+function setLogin(value) {
+  loggedIn = value;
+  $("#login").textContent = value ? "ログアウト" : "管理者ログイン";
+}
+$("#login").onclick = async () => {
+  if (!loggedIn) return admin(() => {});
+  try {
+    await post("logout", {});
+    setLogin(false);
+  } catch (e) {
+    toast(e.message);
+  }
 };
+post("session", {})
+  .then(() => setLogin(true))
+  .catch(() => {});
 function nameDialog(item) {
   const input = el("input");
   input.value = item?.name || "";
@@ -339,91 +389,207 @@ function move(i) {
     select,
   );
 }
-function detail(i) {
-  const folder = i.type === "folder",
-    actions = el("div", null, "row");
-  for (const [title, fn] of [
-    ["名前を変更", () => nameDialog(i)],
-    ["移動", () => move(i)],
+const menu = $("#context");
+let dragging, highlight;
+function endDrag() {
+  highlight?.classList.remove("drop");
+  highlight = null;
+  dragging = null;
+}
+function bindItem(button, item) {
+  button.dataset.item = item.id;
+  if (item.type === "folder") button.dataset.target = item.id;
+  button.draggable = true;
+  button.ondragstart = (e) => {
+    menu.hidden = true;
+    dragging = item;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("application/x-asset-vault", item.id);
+  };
+  button.ondragend = endDrag;
+}
+function kind(item) {
+  return (
+    { image: "WebP", audio: "音声", video: "動画" }[item.type] || "ファイル"
+  );
+}
+function preview(item, url, thumbnail = false) {
+  if (item.type === "image") return picture(url);
+  if (!thumbnail && ["audio", "video"].includes(item.type)) {
+    const player = el(item.type);
+    player.src = url;
+    player.controls = true;
+    player.preload = "metadata";
+    return player;
+  }
+  const art = el("div", null, "folderArt fileArt");
+  const ext = item.name.includes(".")
+    ? item.name.split(".").pop().slice(0, 8).toUpperCase()
+    : "FILE";
+  art.append(el("b", ({ audio: "♫ ", video: "▶ " }[item.type] || "") + ext));
+  return art;
+}
+async function copy(item) {
+  try {
+    await navigator.clipboard.writeText(assetUrl(item));
+    if (dialog.open)
+      $("dialog [role=alert]").textContent = "URL をコピーしました";
+    else toast("URL をコピーしました");
+  } catch {
+    if (!dialog.open) detail(item);
+    $("dialog input").select();
+    $("dialog [role=alert]").textContent = "選択した URL をコピーしてください";
+  }
+}
+async function download(item) {
+  try {
+    const res = await fetch(assetUrl(item));
+    if (!res.ok) throw Error("ダウンロードできません");
+    const link = el("a");
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = item.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  } catch (e) {
+    if (dialog.open) $("dialog [role=alert]").textContent = e.message;
+    else toast(e.message);
+  }
+}
+function actions(item) {
+  const folder = item.type === "folder";
+  return [
+    ...(!folder
+      ? [
+          ["URL をコピー", () => copy(item)],
+          ["ダウンロード", () => download(item)],
+        ]
+      : []),
+    ["名前を変更", () => admin(() => nameDialog(item))],
+    ["移動", () => admin(() => move(item))],
     [
       "削除",
       () =>
-        modal(
-          "完全に削除",
-          "削除する",
-          () => post("remove", { id: i.id }),
-          el(
-            "p",
-            i.name +
-              " を削除します。元に戻せません。" +
-              (folder
-                ? "空のフォルダのみ削除できます。"
-                : "参照中の画像も表示できなくなります。"),
+        admin(() =>
+          modal(
+            "完全に削除",
+            "削除する",
+            () => post("remove", { id: item.id }),
+            el(
+              "p",
+              item.name +
+                " を削除します。元に戻せません。" +
+                (folder
+                  ? "空のフォルダのみ削除できます。"
+                  : "参照中の素材も表示できなくなります。"),
+            ),
           ),
         ),
     ],
-  ]) {
-    actions.append(
-      btn(title, () => admin(fn), title === "削除" ? "danger" : ""),
-    );
-  }
-  const nodes = [
-    el("p", ["ホーム", ...ancestors(i.parent).map((x) => x.name)].join(" / ")),
   ];
-  if (!folder) {
-    const url = imageUrl(i.id),
-      img = picture(url),
-      info = el("p", "WebP ・ " + size(i.bytes));
-    img.onload = () =>
+}
+function detail(item) {
+  const url = assetUrl(item);
+  const media = preview(item, url);
+  const info = el(
+    "p",
+    kind(item) +
+      " ・ " +
+      size(item.bytes) +
+      " ・ " +
+      ["ホーム", ...ancestors(item.parent).map((x) => x.name)].join(" / "),
+  );
+  if (item.type === "image")
+    media.onload = () =>
       (info.textContent +=
-        " ・ " + img.naturalWidth + " × " + img.naturalHeight + " px");
-    const link = el("input");
-    link.readOnly = true;
-    link.value = url;
-    link.onclick = () => link.select();
-    nodes.push(img, info, link, el("p"));
-    actions.prepend(
+        " ・ " + media.naturalWidth + " × " + media.naturalHeight + " px");
+  const link = el("input");
+  link.readOnly = true;
+  link.value = url;
+  link.onclick = () => link.select();
+  const row = el("div", null, "row");
+  for (const [label, fn] of actions(item))
+    row.append(
       btn(
-        "URL をコピー",
-        async () => {
-          try {
-            await navigator.clipboard.writeText(url);
-            toast("URL をコピーしました");
-          } catch {
-            link.select();
-            toast("選択した URL をコピーしてください");
-          }
-        },
-        "primary",
+        label,
+        fn,
+        label === "削除" ? "danger" : label === "URL をコピー" ? "primary" : "",
       ),
     );
-  }
-  modal(
-    i.name,
-    folder ? "開く" : "",
-    folder ? () => () => openFolder(i.id) : null,
-    ...nodes,
-    actions,
-  );
+  modal(item.name, "", null, media, info, link, row);
+  dialog.classList.add("preview");
 }
+window.addEventListener("contextmenu", (e) => {
+  if (e.target.closest("input,select,textarea")) return;
+  e.preventDefault();
+  if (dialog.open) return;
+  const id = e.target.closest("[data-item]")?.dataset.item;
+  const item = items.find((x) => x.id === id);
+  const entries = item
+    ? [
+        item.type === "folder"
+          ? ["開く", () => openFolder(item.id)]
+          : ["プレビュー", () => detail(item)],
+        ...actions(item),
+      ]
+    : [
+        ["新規フォルダ", () => $("#add").click()],
+        ["素材を登録", () => $("#upload").click()],
+        ["再読み込み", refresh],
+      ];
+  menu.replaceChildren();
+  for (const [label, fn] of entries) {
+    const button = btn(
+      label,
+      () => {
+        menu.hidden = true;
+        fn();
+      },
+      label === "削除" ? "danger" : "",
+    );
+    button.setAttribute("role", "menuitem");
+    menu.append(button);
+  }
+  menu.hidden = false;
+  menu.style.left =
+    Math.max(6, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top =
+    Math.max(6, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) +
+    "px";
+  menu.firstChild.focus({ preventScroll: true });
+});
+window.addEventListener("pointerdown", (e) => {
+  if (!menu.contains(e.target)) menu.hidden = true;
+});
+for (const event of ["resize", "blur", "scroll"])
+  window.addEventListener(event, () => (menu.hidden = true));
+window.addEventListener("keydown", (e) => {
+  if (menu.hidden) return;
+  if (e.key === "Escape" || e.key === "Tab") menu.hidden = true;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    (e.key === "ArrowDown"
+      ? document.activeElement.nextElementSibling || menu.firstChild
+      : document.activeElement.previousElementSibling || menu.lastChild
+    ).focus();
+  }
+});
 async function prepare(files) {
   if (!files.length) return;
   const [file, ...rest] = files;
   const skip = () => prepare(rest);
-  modal("WebP に変換中…", "", null, el("p", file.name));
+  modal("ファイルを準備中…", "", null, el("p", file.name));
   const marker = body.firstChild;
   try {
-    const result =
-      file.type === "image/webp"
-        ? { blob: file, name: file.name }
-        : await optimizeImage(file);
+    const result = !/^image\/(png|jpeg|gif|avif|bmp)$/i.test(file.type)
+      ? { blob: file, name: file.name }
+      : await optimizeImage(file);
     if (!marker.isConnected) return;
     const input = el("input");
     input.required = true;
     input.value = result.name;
     const url = URL.createObjectURL(result.blob);
     modal(
-      "画像を登録" + (rest.length ? "（残り " + rest.length + " 枚）" : ""),
+      "素材を登録" + (rest.length ? "（残り " + rest.length + " 件）" : ""),
       "公開して登録",
       async () => {
         const params = new URLSearchParams({
@@ -435,23 +601,34 @@ async function prepare(files) {
         toast("登録しました");
         return skip;
       },
-      picture(url),
+      preview(
+        {
+          name: result.name,
+          type:
+            result.blob.type === "image/webp"
+              ? "image"
+              : result.blob.type.split("/")[0],
+        },
+        url,
+      ),
       el(
         "p",
-        size(file.size) +
-          " → " +
-          size(result.blob.size) +
-          " ・ WebP" +
-          (result.width
-            ? " ・ " + result.width + " × " + result.height
-            : "（変換済み）"),
+        result.width
+          ? size(file.size) +
+              " → " +
+              size(result.blob.size) +
+              " ・ WebP ・ " +
+              result.width +
+              " × " +
+              result.height
+          : size(file.size) + " ・ そのまま登録",
       ),
       input,
       el(
         "p",
         "公開先  /  " +
           ["ホーム", ...ancestors(current).map((x) => x.name)].join(" / ") +
-          "\n画像と名前は誰でも閲覧できます。",
+          "\n素材と名前は誰でも閲覧できます。",
       ),
       ...(rest.length
         ? [
@@ -480,9 +657,38 @@ $("#files").onchange = (e) => {
   e.target.value = "";
   admin(() => prepare(files));
 };
-window.ondragover = (e) => e.preventDefault();
+window.ondragover = (e) => {
+  e.preventDefault();
+  if (!dragging) return;
+  const target = e.target.closest("[data-target]");
+  e.dataTransfer.dropEffect = target ? "move" : "none";
+  if (highlight !== target) {
+    highlight?.classList.remove("drop");
+    highlight = target;
+    target?.classList.add("drop");
+  }
+};
 window.ondrop = (e) => {
   e.preventDefault();
+  if (dragging) {
+    const item = dragging;
+    endDrag();
+    const target = e.target.closest("[data-target]");
+    if (!target || dialog.open) return;
+    const parent = target.dataset.target || null;
+    if (item.parent === parent) return;
+    if (ancestors(parent).some((x) => x.id === item.id))
+      return toast("自身や配下のフォルダには移動できません");
+    admin(async () => {
+      try {
+        await post("move", { id: item.id, parent });
+        toast("移動しました");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+    return;
+  }
   const files = [...e.dataTransfer.files];
   if (!dialog.open && files.length) admin(() => prepare(files));
 };
@@ -492,5 +698,20 @@ $("#view").onclick = () => {
   render();
 };
 $("#refresh").onclick = refresh;
-$("#order").onchange = $(".search input").oninput = render;
+function orderKey() {
+  return "vault.order." + (all ? "all" : current || "root");
+}
+$("#order").onchange = () => {
+  localStorage.setItem(orderKey(), $("#order").value);
+  render();
+};
+$(".search input").oninput = render;
+const scale = $("#scale");
+scale.value =
+  localStorage.getItem("vault.scale") || (innerWidth < 760 ? 150 : 195);
+scale.oninput = () => {
+  localStorage.setItem("vault.scale", scale.value);
+  $("#grid").style.setProperty("--thumb", scale.value + "px");
+};
+scale.oninput();
 refresh();

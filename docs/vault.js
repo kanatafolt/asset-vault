@@ -10,3 +10,12 @@ export async function listAssets() {
     throw Error("一覧を取得できません。接続設定を確認してください");
   return response.json();
 }
+export function assetUrl(item) {
+  if (item.type === "image") return imageUrl(item.id);
+  if (
+    !["audio", "video", "file"].includes(item.type) ||
+    !/^[a-f0-9-]{36}$/.test(item.id)
+  )
+    throw Error("無効なアセット");
+  return base + "/v1/files/" + item.id;
+}

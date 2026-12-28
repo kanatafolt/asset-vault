@@ -26,7 +26,14 @@ try {
   const name = "test-" + Date.now();
   await page.locator("dialog input[placeholder=名前]").fill(name);
   await page.click("#confirm");
-  await page.locator("nav button", { hasText: name }).click();
+  await page.locator("#grid button", { hasText: name }).waitFor();
+  await page.selectOption("#order", "size");
+  await page.reload();
+  await page.getByText("ログアウト").waitFor();
+  assert.equal(await page.inputValue("#order"), "size");
+  await page.locator("#grid button", { hasText: name }).click();
+  assert.equal(await page.inputValue("#order"), "new");
+  await page.selectOption("#order", "name");
   const png = await page.screenshot();
   await page.setInputFiles("#files", {
     name: "人物.png",
@@ -85,11 +92,47 @@ try {
     await page.getByText("削除する").click();
     await page.locator("dialog").waitFor({ state: "hidden" });
   }
+  await page.mouse.click(2, 2);
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator("nav button", { hasText: "ホーム" }).click();
+  const hero = page.locator("#grid button", { hasText: "Hero" });
+  const folder = page.locator("#grid button", { hasText: name });
+  const height = (await hero.locator("img").boundingBox()).height;
+  await page.locator("#scale").press("End");
+  assert((await hero.locator("img").boundingBox()).height > height);
+  await hero.click({ button: "right" });
+  await page.locator("#context").getByText("プレビュー").click();
+  assert((await page.locator("dialog img").boundingBox()).height > 450);
+  await page.mouse.click(2, 2);
+  await hero.dragTo(folder);
+  await hero.waitFor({ state: "hidden" });
+  await folder.click();
+  assert.equal(await page.inputValue("#order"), "name");
+  await hero.click({ button: "right" });
   await remove();
   assert.equal((await page.request.get(url)).status(), 404);
   await page.locator("nav button", { hasText: "ホーム" }).click();
-  await page.locator("#grid button", { hasText: name }).click();
+  await folder.click({ button: "right" });
   await remove();
+  await page.locator("#empty h2").click({ button: "right" });
+  await page.locator("#context").getByText("新規フォルダ").waitFor();
+  await page.keyboard.press("Escape");
+  await page.setInputFiles("#files", {
+    name: "game.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await page.getByText("公開して登録").click();
+  await page.locator("#grid button", { hasText: "game.json" }).click();
+  const fileURL = await page.inputValue("dialog input");
+  assert.equal(await (await page.request.get(fileURL)).text(), "{}");
+  await remove();
+  await page.click("#login");
+  await page.getByText("管理者ログイン").waitFor();
+  assert(
+    !(await page.context().cookies()).some((c) => c.name === "av_session"),
+  );
   console.log("Browser OK");
 } finally {
   await browser.close();

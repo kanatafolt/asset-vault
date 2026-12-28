@@ -27,7 +27,7 @@
     <div class="layout">
       <aside>
         <small>LIBRARY</small>
-        <button id="all">すべての画像 <span></span></button>
+        <button id="all">すべての素材 <span></span></button>
         <small>FOLDERS</small>
         <nav></nav>
         <footer>
@@ -44,7 +44,7 @@
         <div class="row">
           <h1>ライブラリ</h1>
           <button id="add">フォルダ作成</button
-          ><button class="primary" id="upload">画像を登録</button>
+          ><button class="primary" id="upload">素材を登録</button>
         </div>
         <div class="row toolbar">
           <label class="search"
@@ -53,6 +53,18 @@
               placeholder="名前で検索"
               aria-label="名前で検索"
           /></label>
+          <label class="scale" title="サムネイルのサイズ"
+            ><span>小</span
+            ><input
+              type="range"
+              id="scale"
+              aria-label="サムネイルのサイズ"
+              min="90"
+              max="360"
+              step="15"
+              value="195"
+            /><span>大</span></label
+          >
           <select id="order" aria-label="並び順">
             <option value="new">新しい順</option>
             <option value="name">名前順</option>
@@ -121,17 +133,12 @@
           </svg>
           <h2></h2>
           <p></p>
-          <button id="choose">画像を選択</button>
+          <button id="choose">ファイルを選択</button>
         </div>
       </main>
     </div>
-    <input
-      id="files"
-      type="file"
-      multiple
-      accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp"
-      hidden
-    />
+    <input id="files" type="file" multiple hidden />
+    <div id="context" role="menu" hidden></div>
     <dialog>
       <form>
         <div class="row">
