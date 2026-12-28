@@ -16,3 +16,12 @@ jobs:
           echo "Bucket configured = ${{ (secrets.R2_BUCKET_NAME || vars.R2_BUCKET_NAME || secrets.R2_BUCKET || vars.R2_BUCKET) != '' }}"
           echo "Admin token configured = ${{ secrets.ASSET_VAULT_ADMIN_TOKEN != '' }}"
           echo "S3 key configured = ${{ secrets.R2_ACCESS_KEY_ID != '' }}"
+      - name: Check Cloudflare resources
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+        run: |
+          for path in r2/buckets workers/scripts workers/subdomain; do
+            curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/$path" -H "Authorization: Bearer $TOKEN" |
+            jq --arg p "$path" '{path:$p,success,errors, matches:(if $p=="r2/buckets" then [.result.buckets[]?.name | select(test("asset|vault"))] elif $p=="workers/scripts" then [.result[]?.id | select(test("asset-vault"))] else (.result.subdomain != null) end)}'
+          done
