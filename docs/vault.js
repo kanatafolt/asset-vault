@@ -1,5 +1,5 @@
 import { endpoint } from "./config.js";
-export const base = endpoint || location.origin;
+export const base = endpoint || new URL(import.meta.url).origin;
 export function imageUrl(id) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error("無効なアセットID");
   return base + "/v1/images/" + id + ".webp";

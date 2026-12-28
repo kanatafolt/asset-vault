@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Asset Vault</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 36 36" width="36" fill="none" aria-hidden="true">
+          <rect width="36" height="36" rx="11" fill="#7154ec" />
+          <path
+            d="M6 19 18 25 30 19M6 24 18 30 30 24"
+            stroke="white"
+            stroke-width="2.2"
+            stroke-linejoin="round"
+          />
+          <path d="m5 13 13-7 13 7-13 7z" fill="white" /></svg
+        >Asset Vault</strong
+      >
+      <button id="theme" aria-label="配色を切り替え"></button
+      ><button id="login">管理者ログイン</button>
+    </header>
+    <div class="layout">
+      <aside>
+        <small>LIBRARY</small>
+        <button id="all">すべての画像 <span></span></button>
+        <small>FOLDERS</small>
+        <nav></nav>
+        <footer>
+          <small>STORAGE</small><b id="total"></b
+          ><a
+            href="https://github.com/kanatafolt/asset-vault#readme"
+            target="_blank"
+            rel="noopener"
+            >利用ガイド ↗</a
+          >
+        </footer>
+      </aside>
+      <main>
+        <div class="row">
+          <h1>ライブラリ</h1>
+          <button id="add">フォルダ作成</button
+          ><button class="primary" id="upload">画像を登録</button>
+        </div>
+        <div class="row toolbar">
+          <label class="search"
+            ><input
+              type="search"
+              placeholder="名前で検索"
+              aria-label="名前で検索"
+          /></label>
+          <select id="order" aria-label="並び順">
+            <option value="new">新しい順</option>
+            <option value="name">名前順</option>
+            <option value="size">サイズ順</option></select
+          ><button id="refresh" aria-label="再読み込み"></button
+          ><button id="view" aria-label="表示形式を変更"></button>
+        </div>
+        <section id="crumb"></section>
+        <div id="grid"></div>
+        <div id="empty" hidden>
+          <svg width="215" viewBox="0 0 240 158" aria-hidden="true">
+            <ellipse
+              cx="120"
+              cy="141"
+              rx="96"
+              ry="7"
+              fill="#8571dc"
+              opacity=".14"
+            />
+            <path
+              d="M41 122V42Q41 32 51 32H92L106 46H181Q193 46 193 58V122Z"
+              fill="#7258db"
+            />
+            <g transform="rotate(-12 106 80)">
+              <rect
+                x="61"
+                y="21"
+                width="88"
+                height="100"
+                rx="9"
+                fill="#fee299"
+                stroke="#fff"
+                stroke-width="5"
+              />
+            </g>
+            <g transform="rotate(10 145 70)">
+              <rect x="97" y="18" width="88" height="96" rx="8" fill="#fff" />
+              <rect
+                x="103"
+                y="24"
+                width="76"
+                height="73"
+                rx="4"
+                fill="#c3eff3"
+              />
+              <circle cx="159" cy="40" r="9" fill="#ffae66" />
+              <path
+                d="M103 79 125 48 154 83 166 64 179 79V97H103"
+                fill="#5fbcaa"
+              />
+            </g>
+            <path
+              d="M51 140Q43 140 42 131L31 77Q29 67 39 67H99L110 77H201Q211 77 208 88L196 133Q194 140 186 140Z"
+              fill="#a394fa"
+            />
+            <path
+              d="m120 94 17 9-17 9-17-9zm-17 17 17 9 17-9"
+              fill="white"
+              stroke="white"
+              stroke-width="3"
+            />
+            <path
+              d="m207 23 4 11 10 4-10 4-4 11-4-11-10-4 10-4zM17 97l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"
+              fill="#f5b249"
+            />
+          </svg>
+          <h2></h2>
+          <p></p>
+          <button id="choose">画像を選択</button>
+        </div>
+      </main>
+    </div>
+    <input
+      id="files"
+      type="file"
+      multiple
+      accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp"
+      hidden
+    />
+    <dialog>
+      <form>
+        <div class="row">
+          <h2></h2>
+          <button type="button" aria-label="閉じる" id="close"></button>
+        </div>
+        <section></section>
+        <p role="alert"></p>
+        <button class="primary" id="confirm"></button>
+      </form>
+    </dialog>
+    <div role="status" hidden></div>
+  </body>
+</html>

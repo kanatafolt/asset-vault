@@ -8,6 +8,7 @@
     "browser": "node browser.mjs"
   },
   "devDependencies": {
+    "miniflare": "^5.20261217.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "wrangler": "^4.177.0"

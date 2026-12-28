@@ -1,0 +1,70 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1200, height: 800 },
+  });
+  page.setDefaultTimeout(4000);
+  page.on("pageerror", (error) => console.error(error));
+  page.on("response", (r) => {
+    if (r.status() >= 400) console.log(r.url(), r.status());
+  });
+  await page.goto("http://127.0.0.1:8787");
+  await page.locator("#choose").waitFor({ state: "visible" });
+  await page.screenshot({ path: "/tmp/vault.png" });
+  await page.click("#theme");
+  await page.reload();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.setViewportSize({ width: 375, height: 750 });
+  await page.click("#add");
+  await page.fill("dialog input", process.env.TEST_TOKEN);
+  await page.click("#confirm");
+  const name = "test-" + Date.now();
+  await page.locator("dialog input[placeholder=名前]").fill(name);
+  await page.click("#confirm");
+  await page.locator("nav button", { hasText: name }).click();
+  const png = await page.screenshot();
+  await page.setInputFiles("#files", {
+    name: "人物.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await page.getByText("公開して登録").click();
+  await page.locator("#grid button", { hasText: "人物.webp" }).click();
+  const url = await page.inputValue("dialog input");
+  assert.equal(
+    (await page.request.get(url)).headers()["content-type"],
+    "image/webp",
+  );
+  await page.getByText("名前を変更").click();
+  await page.fill("dialog input", "Hero");
+  await page.click("#confirm");
+  await page.locator("#grid button", { hasText: "Hero" }).click();
+  await page.getByText("移動", { exact: true }).click();
+  await page.selectOption("dialog select", "");
+  await page.click("#confirm");
+  await page.locator("#all").click();
+  await page.locator("#grid button", { hasText: "Hero" }).click();
+  assert.equal(await page.inputValue("dialog input"), url);
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  async function remove() {
+    await page.getByText("削除", { exact: true }).click();
+    await page.getByText("削除する").click();
+    await page.locator("dialog").waitFor({ state: "hidden" });
+  }
+  await remove();
+  assert.equal((await page.request.get(url)).status(), 404);
+  await page.locator("nav button", { hasText: "ホーム" }).click();
+  await page.locator("#grid button", { hasText: name }).click();
+  await remove();
+  console.log("Browser OK");
+} finally {
+  await browser.close();
+}

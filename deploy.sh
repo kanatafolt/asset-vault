@@ -18,3 +18,8 @@ npx wrangler deploy --secrets-file "$RUNNER_TEMP/vault.json"
 echo "export const endpoint = \"$url\";" > docs/config.js
 echo "### [$url]($url)" >> "$GITHUB_STEP_SUMMARY"
 curl -fsS --retry 6 --retry-all-errors "$url/v1/assets" | jq -e 'type=="array"'
+curl -fsS --retry 4 --retry-all-errors "$url/" | grep -q '<title>Asset Vault</title>'
+curl -fsS "$url/vault.js" | grep -q 'function imageUrl'
+status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/v1/auth")
+[[ "$status" == 401 || "$status" == 503 ]]
+echo "Anonymous authentication request returned $status"

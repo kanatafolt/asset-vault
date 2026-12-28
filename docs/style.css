@@ -1,0 +1,370 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f8fc;
+  --panel: white;
+  --ink: #24253a;
+  --muted: #696d82;
+  --line: #e2e5ef;
+  --accent: #6446d9;
+  --tint: #eeeafe;
+  --shadow: #24213a10;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151621;
+  --panel: #1d1f2c;
+  --ink: #f5f5fd;
+  --muted: #afb2c8;
+  --line: #343649;
+  --accent: #b8a7ff;
+  --tint: #342e54;
+  --shadow: #0002;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  padding: 9px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+button,
+select {
+  cursor: pointer;
+}
+button,
+strong,
+header,
+.row,
+#crumb,
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button {
+  justify-content: center;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+button:hover,
+select:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+button.primary {
+  background: #6c50de;
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 3px 6px var(--shadow);
+}
+button.primary:hover {
+  background: #593ccb;
+}
+svg {
+  flex: none;
+}
+header {
+  height: 76px;
+  padding: 0 3%;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+strong {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+  margin-right: auto;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  min-height: calc(100dvh - 76px);
+}
+aside {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 32px 18px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+small {
+  display: block;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  margin: 0 12px 12px;
+  color: var(--muted);
+}
+aside button,
+#crumb button {
+  border: none;
+  background: none;
+  justify-content: start;
+  text-align: left;
+}
+aside button {
+  width: 100%;
+  margin-bottom: 3px;
+}
+.active {
+  background: var(--tint);
+  color: var(--accent);
+}
+#all {
+  margin-bottom: 28px;
+}
+#all span {
+  margin-left: auto;
+}
+footer {
+  margin-top: auto;
+  padding: 32px 12px 0;
+}
+footer small {
+  margin-left: 0;
+}
+a {
+  color: var(--accent);
+  display: block;
+  margin-top: 16px;
+}
+main {
+  padding: 34px clamp(20px, 4vw, 70px);
+  width: 100%;
+  max-width: 1640px;
+  margin: auto auto 0;
+  margin-top: 0;
+}
+h1,
+h2 {
+  margin: 0 auto 0 0;
+  letter-spacing: -0.6px;
+}
+h1 {
+  font-size: 26px;
+}
+.toolbar {
+  margin: 28px 0 14px;
+}
+.search {
+  margin-right: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding-left: 14px;
+  color: var(--muted);
+  width: 380px;
+  min-width: 0;
+}
+.search input {
+  border: 0;
+  padding-left: 0;
+  width: 100%;
+}
+button[aria-label] {
+  padding: 10px;
+}
+#crumb {
+  flex-wrap: wrap;
+  gap: 3px;
+  color: var(--muted);
+  margin: 12px 0;
+}
+#crumb button {
+  padding: 5px;
+}
+#grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(195px, 100%), 1fr));
+}
+#grid button {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  box-shadow: 0 2px 7px var(--shadow);
+}
+#grid span {
+  display: block;
+  padding: 12px 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#grid small {
+  margin: 2px 0 0;
+  letter-spacing: 0;
+  font-weight: 400;
+  font-size: 12px;
+}
+img,
+.folderArt {
+  display: block;
+  width: 100%;
+  height: 176px;
+  object-fit: contain;
+  background: repeating-conic-gradient(var(--bg) 0 25%, var(--panel) 0 50%)
+    50%/24px 24px;
+}
+.folderArt {
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--accent);
+}
+#grid.list {
+  grid-template-columns: 100%;
+  gap: 6px;
+}
+#grid.list button {
+  display: flex;
+}
+.list img,
+.list .folderArt {
+  width: 72px;
+  height: 68px;
+  flex: none;
+}
+#empty {
+  text-align: center;
+  background: var(--panel);
+  border: 1.5px dashed var(--line);
+  padding: clamp(40px, 10vh, 130px) 12px;
+  border-radius: 18px;
+}
+#empty h2 {
+  font-size: 19px;
+  margin: 14px auto 5px;
+}
+p {
+  color: var(--muted);
+  margin: 6px 0 18px;
+  white-space: pre-line;
+}
+#choose {
+  margin: auto;
+  color: var(--accent);
+  background: var(--tint);
+  border: none;
+}
+dialog {
+  width: min(480px, 94vw);
+  color: inherit;
+  background: var(--panel);
+  border: none;
+  border-radius: 19px;
+  padding: 26px;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #14152c88;
+  backdrop-filter: blur(4px);
+}
+dialog section {
+  margin-top: 18px;
+}
+dialog input,
+dialog select,
+#confirm {
+  width: 100%;
+}
+dialog img {
+  height: 245px;
+  border-radius: 10px;
+}
+dialog .row {
+  flex-wrap: wrap;
+}
+[role="alert"],
+.danger {
+  color: #e35060;
+}
+[role="status"] {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--panel);
+  padding: 10px 22px;
+  border-radius: 12px;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .layout {
+    display: block;
+  }
+  aside {
+    padding: 10px;
+    flex-direction: row;
+    overflow: auto;
+    border: 0;
+  }
+  aside button,
+  nav {
+    display: flex;
+    white-space: nowrap;
+    width: auto;
+    margin: 0 !important;
+  }
+  aside small,
+  footer {
+    display: none;
+  }
+  main {
+    padding: 20px 12px;
+  }
+  h1 {
+    font-size: 20px;
+    width: 100%;
+  }
+  .row {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .search {
+    width: 100%;
+  }
+  header {
+    height: 64px;
+    gap: 6px;
+  }
+  strong {
+    font-size: 18px;
+    gap: 6px;
+  }
+  button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  #grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  img,
+  .folderArt {
+    height: 130px;
+  }
+}
