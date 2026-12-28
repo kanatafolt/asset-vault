@@ -1,0 +1,39 @@
+name: Deploy Asset Vault
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: asset-vault-production
+permissions:
+  contents: read
+jobs:
+  worker:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm test
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          ADMIN_TOKEN: ${{ secrets.ASSET_VAULT_ADMIN_TOKEN }}
+        run: bash deploy.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  pages:
+    needs: worker
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

@@ -1,0 +1,15 @@
+{
+  "name": "asset-vault",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "browser": "node browser.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "wrangler": "^4.177.0"
+  }
+}
