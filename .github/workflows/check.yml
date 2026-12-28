@@ -1,0 +1,18 @@
+name: Check deployment settings
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/check.yml]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report presence only
+        run: |
+          echo "Cloudflare account configured = ${{ (secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || secrets.R2_ACCOUNT_ID) != '' }}"
+          echo "Workers token configured = ${{ (secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN) != '' }}"
+          echo "Bucket configured = ${{ (secrets.R2_BUCKET_NAME || vars.R2_BUCKET_NAME || secrets.R2_BUCKET || vars.R2_BUCKET) != '' }}"
+          echo "Admin token configured = ${{ secrets.ASSET_VAULT_ADMIN_TOKEN != '' }}"
+          echo "S3 key configured = ${{ secrets.R2_ACCESS_KEY_ID != '' }}"
