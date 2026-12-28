@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -54,6 +55,31 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+  // A second origin uses only the public module and a canvas, with no credentials.
+  const game = await browser.newPage();
+  const server = createServer((_, res) => {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end("<canvas></canvas>");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  server.unref();
+  await game.goto("http://127.0.0.1:" + server.address().port + "/");
+  server.close();
+  const source = await game.evaluate(async () => {
+    const { imageUrl, listAssets } =
+      await import("http://127.0.0.1:8787/vault.js");
+    const asset = (await listAssets()).find((x) => x.name === "Hero");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = imageUrl(asset.id);
+    await img.decode();
+    const ctx = document.querySelector("canvas").getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    ctx.getImageData(0, 0, 1, 1);
+    return img.src;
+  });
+  assert.equal(source, url);
+  await game.close();
   async function remove() {
     await page.getByText("削除", { exact: true }).click();
     await page.getByText("削除する").click();
